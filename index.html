@@ -146,6 +146,8 @@ input:is([type=text],[type=password],[type=date]):focus-visible{outline-offset:-
 .act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:20px}
 .act .left{margin-right:auto;border-color:transparent;padding-inline:8px;color:var(--danger)}
 .act .left:hover{background:var(--danger-soft)}
+#dPic{width:min(720px,calc(100vw - 24px))}
+#pic{display:block;width:100%;margin-top:12px;border:1px solid var(--line);border-radius:var(--r1)}
 
 @media(max-width:599px){.page{padding-inline:8px}th.d{width:44px}th.d b{letter-spacing:-.04em}th.c{width:30px}thead th{font-size:var(--t1);letter-spacing:-.02em}td.c{font-size:var(--t1)}.slot{font-size:var(--t1);letter-spacing:-.04em}.n{margin:0 1px}.turn{gap:0;letter-spacing:inherit}.turn .ic{width:9px;height:9px}}
 @media(max-width:399px){thead th,.slot{font-size:.6875rem}th.d b{font-size:var(--t2)}.n{margin:0}.mine .n{box-shadow:inset 0 0 0 1.5px var(--court)}h1{font-size:1.3125rem}header .page{gap:10px}.logo{width:46px}#next{font-size:var(--t2)}}
@@ -190,11 +192,16 @@ input:is([type=text],[type=password],[type=date]):focus-visible{outline-offset:-
   <div class="act"><button type="button" class="btn" data-close>취소</button><button class="btn warn"></button></div>
 </form></dialog>
 
+<dialog id="dPic" aria-labelledby="tPic"><h3 id="tPic">표 그림</h3><p></p><img id="pic" alt="">
+  <div class="act"><button type="button" class="btn" data-close>닫기</button></div>
+</dialog>
+
 <script>
 /* 구글 앱스 스크립트 웹 앱 주소(…/exec). 비어 있으면 샘플로 동작한다 */
 const API = 'https://script.google.com/macros/s/AKfycbxekAOjzXGwHpvFNOhGO_AiIlf1Ambko-XrLX4HE8BJJf2psxEj0jkvuKvZEeIzcdP_Lg/exec';
 
 const $ = s => document.querySelector(s);
+const touch = matchMedia('(pointer:coarse)').matches;
 const COURTS = ['3번', '4번'], FROM = 7, TO = 22, SPAN = 8, STEP = 3, LAST = TO - SPAN + 1, WEEK = '일월화수목금토';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -362,7 +369,7 @@ function draw() {
   }
   const cnt = {}; keys().filter(k => k.startsWith(ym)).forEach(k => cnt[slot(k)] = (cnt[slot(k)] || 0) + 1);
   $('#legend').innerHTML = Object.keys(cnt).map(n => '<li style="--c:' + esc(member(n).color) + '">' + esc(n) + ' <small>' + cnt[n] + '시간</small></li>').join('');
-  $('#tools').innerHTML = (me ? '<button class="btn" id="bDate">날짜 추가</button>' : '') + (rows.length ? '<button class="btn" id="bCopy">카톡용 글 복사</button>' : '') + '<button class="btn" id="bLoad">새로고침</button>';
+  $('#tools').innerHTML = (me ? '<button class="btn" id="bDate">날짜 추가</button>' : '') + (rows.length ? '<button class="btn" id="bPic">' + (touch ? '표 그림 보내기' : '표 그림 복사') + '</button>' : '') + '<button class="btn" id="bLoad">새로고침</button>';
   $('#log').innerHTML = S.log.length ? S.log.map(l => '<li>' + esc(l.t) + ' · <b>' + esc(l.who) + '</b> · ' + esc(l.text) + '</li>').join('') : '<li>아직 바뀐 내용이 없습니다.</li>';
   const nd = [...new Set(keys().map(k => k.slice(0, 10)))].filter(d => d >= T).sort()[0];
   $('#next').textContent = nd ? (nd === T ? '오늘 ' : '다음 ') + dayText(nd) + ' · ' + blocks(nd).reduce((a, q) => { const l = a[a.length - 1]; if (l && l.court === q.court && l.to === q.from) l.to = q.to; else a.push({...q}); return a; }, []).map(q => q.court + '\u00a0' + q.from + '~' + q.to + '시').join(', ') : '다가오는 예약이 없습니다';
@@ -389,7 +396,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.id === 'bDate') openDate('');
-  if (e.target.id === 'bCopy') copyText();
+  if (e.target.id === 'bPic') sendPic();
   if (e.target.id === 'bLoad') { e.target.disabled = true; e.target.textContent = '불러오는 중…'; refresh().then(() => { if (!problem) toast('최신 내용입니다', null); }); }
   if (e.target.id === 'bRetry') refresh();
 });
@@ -411,10 +418,76 @@ $('#bDel').onclick = () => {
     const r = await send({op: 'delDate', date: d}); if (r.ok) toast(dayText(d) + '을 뺐습니다', null); else fail(r); render();
   });
 };
-async function copyText() {
-  const ds = [...new Set(monthRows().map(r => r.date))].filter(d => blocks(d).length);
-  const text = '[테니스 예약] ' + Number(ym.slice(5)) + '월\n' + ds.map(d => dayText(d) + '\n' + blocks(d).map(q => ' - ' + q.court + ' 코트 ' + q.from + '~' + q.to + '시 ' + q.name).join('\n')).join('\n');
-  try { await navigator.clipboard.writeText(text); toast('복사했습니다. 단톡방에 붙여 넣으세요', null); } catch (e) { toast('이 브라우저에서는 복사가 안 됩니다', null); }
+/* 보고 있는 달의 표를 그림으로 그린다. 화면에 안 보이는 시간에 예약이 있으면 그 시간까지 넓혀 모두 담는다 */
+function drawPic() {
+  const rows = monthRows(), cnt = {}, used = keys().filter(k => k.startsWith(ym)).map(k => { cnt[slot(k)] = (cnt[slot(k)] || 0) + 1; return +k.split('|')[2]; });
+  const h0 = Math.min(startHour(), ...used), h1 = Math.max(startHour() + SPAN - 1, ...used);
+  const P = 16, D = 62, C = 46, W = 68, H = 44, TOP = 60, R = 14, tw = D + C + W * (h1 - h0 + 1), th = H * (rows.length + 1);
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue('--' + n).trim();
+  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  const font = (w, px) => g.font = w + ' ' + px + 'px Pretendard,"Malgun Gothic",sans-serif';
+  const rect = (x, y, w, h, r, c) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = c; g.fill(); };
+  const line = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const text = (t, x, y, c) => { g.fillStyle = v('ink'); g.fillStyle = c; g.fillText(t, x, y); };
+  const dark = c => 'oklch(from ' + c + ' .36 .085 h)';
+  /* 아래 이름표가 몇 줄인지 먼저 재야 그림 높이가 정해진다 */
+  const tags = []; let x = P, y = TOP + th + 14;
+  for (const n of Object.keys(cnt)) {
+    font(600, 14); const a = g.measureText(n + ' ').width; font(400, 14); const w = a + g.measureText(cnt[n] + '시간').width + 20;
+    if (x > P && x + w > P + tw) { x = P; y += 36; }
+    tags.push({n, x, y, a, w}); x += w + 6;
+  }
+  cv.width = (tw + P * 2) * 2; cv.height = (tags.length ? y + 30 + P : TOP + th + P) * 2;
+  g.scale(2, 2); g.textBaseline = 'middle'; g.textAlign = 'center';
+  line(0, 0, cv.width, cv.height, v('bg'));
+  font(700, 21); text($('#mon').textContent, P + tw / 2, TOP / 2 + 2, v('ink'));
+  g.save(); g.beginPath(); g.roundRect(P, TOP, tw, th, R); g.clip();
+  line(P, TOP, tw, th, v('paper')); line(P, TOP, tw, H, v('head'));
+  font(700, 15); text('일자', P + D / 2, TOP + H / 2, v('ink')); text('코트', P + D + C / 2, TOP + H / 2, v('ink'));
+  for (let h = h0; h <= h1; h++) text(h + '시', P + D + C + W * (h - h0 + .5), TOP + H / 2, v('ink'));
+  rows.forEach((r, i) => {
+    const y = TOP + H * (i + 1), first = !i || rows[i - 1].date !== r.date;
+    line(first ? P : P + D, y, tw, 1, v(first ? 'strong' : 'line'));
+    if (first) {
+      const d = day(r.date), mid = y + H * rows.filter(q => q.date === r.date).length / 2;
+      font(700, 16); text(d.m + '/' + d.n, P + D / 2, mid - 9, v('ink'));
+      font(500, 13); text(d.w + '요일', P + D / 2, mid + 10, v('sub'));
+    }
+    font(400, 14); text(r.court, P + D + C / 2, y + H / 2, v('sub'));
+    for (let h = h0; h <= h1; h++) {
+      const n = slot(r.date + '|' + r.court + '|' + h); if (!n) continue;
+      const c = member(n).color, x = P + D + C + W * (h - h0);
+      rect(x + 3, y + 3.5, W - 5, H - 6, 6, c);
+      let px = 15; do font(600, px); while (g.measureText(n).width > W - 11 && --px > 7);
+      text(n, x + W / 2 + .5, y + H / 2 + .5, dark(c));
+    }
+  });
+  for (let x = P + D, i = 0; x < P + tw - 1; x += i++ ? W : C) line(x, TOP, 1, th, v('line'));
+  g.restore();
+  g.beginPath(); g.roundRect(P + .5, TOP + .5, tw - 1, th - 1, R); g.strokeStyle = v('strong'); g.stroke();
+  g.textAlign = 'left';
+  for (const t of tags) {
+    const c = member(t.n).color; rect(t.x, t.y, t.w, 30, 6, c);
+    font(600, 14); text(t.n, t.x + 10, t.y + 15.5, dark(c)); font(400, 14); text(cnt[t.n] + '시간', t.x + 10 + t.a, t.y + 15.5, dark(c));
+  }
+  return cv;
+}
+/* 휴대폰은 공유 창으로 보내고, PC는 복사한다. 둘 다 안 되는 브라우저(카톡 안 화면 등)에서는 그림을 띄워 직접 저장하게 한다 */
+async function sendPic() {
+  const name = '테니스예약_' + ym + '.png';
+  let cv;
+  try {
+    await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(w + ' 16px Pretendard', '가1'))).catch(() => {});
+    cv = drawPic();
+    const blob = new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(Error('그림 만들기 실패')), 'image/png'));
+    if (!touch) { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); return toast('그림을 복사했습니다. 카톡 대화창에 Ctrl+V 하세요', null); }
+    const files = [new File([await blob], name, {type: 'image/png'})];
+    if (navigator.canShare && navigator.canShare({files})) return await navigator.share({files});
+  } catch (e) { if (e.name === 'AbortError') return; }
+  if (!cv) return toast('이 브라우저에서는 그림을 만들 수 없습니다', null);
+  $('#pic').src = cv.toDataURL('image/png'); $('#pic').alt = $('#mon').textContent + ' 예약표';
+  $('#dPic p').textContent = touch ? '그림을 길게 눌러 저장하거나 공유해 주세요.' : '그림에서 마우스 오른쪽 버튼을 눌러 복사해 주세요.';
+  $('#dPic').showModal();
 }
 const move = n => { const [y, m] = ym.split('-').map(Number); ym = iso(new Date(y, m - 1 + n, 1)).slice(0, 7); start = null; render(); };
 $('#prev').onclick = () => move(-1); $('#nextM').onclick = () => move(1);
