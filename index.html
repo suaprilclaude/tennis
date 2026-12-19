@@ -195,7 +195,7 @@ input:is([type=text],[type=password],[type=date]):focus-visible{outline-offset:-
 const API = 'https://script.google.com/macros/s/AKfycbxekAOjzXGwHpvFNOhGO_AiIlf1Ambko-XrLX4HE8BJJf2psxEj0jkvuKvZEeIzcdP_Lg/exec';
 
 const $ = s => document.querySelector(s);
-const COURTS = ['3번', '4번'], FROM = 8, TO = 22, BASE = 9, STEP = 3, WEEK = '일월화수목금토';
+const COURTS = ['3번', '4번'], FROM = 8, TO = 22, STEP = 3, WEEK = '일월화수목금토';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const icon = {left: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>', right: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>', plus: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>'};
@@ -237,7 +237,7 @@ function monthRows(month = ym) {
   booked.forEach(b => { if (b.startsWith(month)) dates.add(b.slice(0, 10)); });
   return [...dates].sort().flatMap(date => COURTS.filter(court => isOpen(date, court) || booked.has(date + '|' + court)).map(court => ({date, court})));
 }
-/* 넓은 화면은 10시간, 휴대폰은 7시간(아주 작으면 6시간)씩 보인다. 기본은 9시부터이고, 그 시간에 예약이 하나도 없으면 예약이 있는 시간대로 시작한다 */
+/* 넓은 화면은 10시간, 휴대폰은 7시간(아주 작으면 6시간)씩 보인다. 기본은 8시부터이고, 그 시간에 예약이 하나도 없으면 예약이 있는 시간대로 시작한다 */
 const wide = matchMedia('(min-width:600px)'), phone = matchMedia('(min-width:360px)');
 let SPAN, LAST;
 function fit() { SPAN = wide.matches ? 10 : phone.matches ? 7 : 6; LAST = TO - SPAN + 1; if (start !== null) start = Math.min(start, LAST); }
@@ -245,14 +245,14 @@ fit(); wide.onchange = phone.onchange = () => { fit(); render(); };
 function startHour() {
   if (start !== null) return start;
   const used = keys().filter(k => k.startsWith(ym)).map(k => +k.split('|')[2]);
-  if (!used.length || used.some(h => h >= BASE && h < BASE + SPAN)) return BASE;
+  if (!used.length || used.some(h => h < FROM + SPAN)) return FROM;
   return Math.min(LAST, Math.min(...used));
 }
-/* 화살표: 3시간씩. 남은 시간이 3시간이 안 되면 한 번에 끝까지 간다. 9시보다 앞은 8시 하나뿐이라 9시에서 한 번 멈춘다 */
+/* 화살표: 3시간씩. 남은 시간이 3시간이 안 되면 한 번에 끝까지 간다. */
 function turnHours(dir) {
   if (!S) return;
   const h = startHour();
-  start = dir > 0 ? (h < BASE ? BASE : LAST - h < STEP * 2 ? LAST : h + STEP) : (h <= BASE ? FROM : h - BASE < STEP * 2 ? BASE : h - STEP);
+  start = dir > 0 ? (LAST - h < STEP * 2 ? LAST : h + STEP) : (h - FROM < STEP * 2 ? FROM : h - STEP);
   render();
   const b = document.querySelector('[data-turn="' + dir + '"]') || document.querySelector('[data-turn]'); if (b) b.focus({preventScroll: true});
 }
